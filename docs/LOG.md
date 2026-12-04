@@ -266,3 +266,5 @@ ground rules so it stays publishable.
   `assembleDebug`).
 - `rootProject.name` is now `bhagaira`; the Android package stays `xyz.haribuilds.governor`.
 - `.gitignore`: `/private/` for personal notes and the local deny-list.
+- CI fix: `actions/checkout` cannot fetch SHA-256 repositories ("mismatched algorithms: client sha1; server sha256"),
+  so both jobs now check out with a plain `git init --object-format=sha256` and fetch by commit.
