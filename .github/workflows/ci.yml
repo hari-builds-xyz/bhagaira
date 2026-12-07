@@ -12,9 +12,15 @@ jobs:
   privacy-scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+      # actions/checkout cannot fetch SHA-256 repositories yet, so check out by hand (public repo, no token).
+      - name: Checkout (SHA-256 repository)
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}"
+          git fetch -q --no-tags origin "${GITHUB_SHA}"
+          base="${{ github.event.pull_request.base.sha || github.event.before }}"
+          if [[ -n "$base" && "$base" != 0* ]]; then git fetch -q --no-tags origin "$base" || true; fi
+          git checkout -q --detach "${GITHUB_SHA}"
       - name: Scan tracked files, commit messages and PR text
         env:
           PRIVACY_DENYLIST: ${{ secrets.PRIVACY_DENYLIST }}
@@ -25,7 +31,7 @@ jobs:
           {
             printf '%s\n%s\n' "$PR_TITLE" "$PR_BODY"
             if git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
-              git log --format='%an <%ae>%n%B' "$BASE_SHA..HEAD"
+              git log --no-merges --format='%an <%ae>%n%B' "$BASE_SHA..HEAD"
             else
               git log --format='%an <%ae>%n%B' -1 HEAD
             fi
@@ -34,12 +40,20 @@ jobs:
   unit-tests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # actions/checkout cannot fetch SHA-256 repositories yet, so check out by hand (public repo, no token).
+      - name: Checkout (SHA-256 repository)
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}"
+          git fetch -q --no-tags origin "${GITHUB_SHA}"
+          git checkout -q --detach "${GITHUB_SHA}"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@v3
+      # The runner's preinstalled Android SDK is used; AGP downloads the missing platform and build-tools.
+      - name: Accept Android SDK licences
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
       - uses: gradle/actions/setup-gradle@v4
       - name: Unit tests and debug build
         run: ./gradlew :app:testDebugUnitTest :app:assembleDebug --console=plain
