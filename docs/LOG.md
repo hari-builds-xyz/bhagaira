@@ -268,3 +268,21 @@ ground rules so it stays publishable.
 - `.gitignore`: `/private/` for personal notes and the local deny-list.
 - CI fix: `actions/checkout` cannot fetch SHA-256 repositories ("mismatched algorithms: client sha1; server sha256"),
   so both jobs now check out with a plain `git init --object-format=sha256` and fetch by commit.
+
+---
+
+## 2026-12-11 (Fri): Type 20 RR is in 1/1024 s
+
+**Summary.** The RR interval in the strap's type 20 heart-rate message is in 1/1024 s, not milliseconds. I now
+convert it in the parser, the same way the 0x2A37 parser already did, and keep the raw value in the log.
+
+- How I found it: in a 30-minute session the summed type 20 RR ran about 2.4 % longer than the session's wall-clock
+  span, which is 1024/1000. Converted, the two agree to under a second, which also shows no beats were dropped.
+- Effect before the fix: `rr_ms` in `gfdi_hr.csv` and `mean_rr_ms` in `dfa.csv` read 2.4 % high, and the DFA
+  tracker's 120 s window (it advances its clock by summed RR) covered about 117 s of real time. alpha1 itself is
+  scale-invariant, so zone decisions were unaffected. Sessions logged before this change keep the unconverted values.
+- `Hrm600.Beat` gains `rrRaw`; `rrMs` is now converted (`Hrm600.rrRawToMs`, truncating like the 0x2A37 parser).
+- `gfdi_hr.csv` gains an `rr_raw` column: `bpm,rr_ms,rr_raw,f2,hex`.
+- New `Hrm600HeartRateTest` with synthetic frames. `RrDedupAndReplayTest` now decodes RR from the logged hex (so old
+  sessions replay correctly) and fails if summed RR exceeds the session span, the signature of a unit error.
+- No dependency changes.
