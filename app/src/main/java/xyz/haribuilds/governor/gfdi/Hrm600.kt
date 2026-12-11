@@ -95,17 +95,27 @@ object Hrm600 {
 
     /**
      * Type 20 HEART_RATE_MEASUREMENT (field 1013). Decoded from a retail strap on 2026-12-04: one message
-     * per beat, field 1 = bpm, field 3 = that beat's RR interval in ms (field 2 seen as 1, meaning unknown).
+     * per beat, field 1 = bpm, field 3 = that beat's RR interval in 1/1024 s (field 2 seen as 1, meaning unknown).
      * One beat per message makes this a cleaner RR source than 0x2A37, which repeats each RR in two
      * notifications.
+     *
+     * Field 3 uses the same 1/1024 s unit as the RR field of the standard 0x2A37 characteristic. Read as
+     * milliseconds, a session's summed RR runs about 2.4 % longer than its wall-clock duration; converted,
+     * the two agree. [rrMs] is converted the same way [xyz.haribuilds.governor.StrapProtocol] converts 0x2A37
+     * RR; [rrRaw] keeps the strap's value.
      */
-    data class Beat(val bpm: Int?, val rrMs: Int?, val field2: Long?)
+    data class Beat(val bpm: Int?, val rrMs: Int?, val rrRaw: Int?, val field2: Long?)
+
+    /** RR in 1/1024 s to milliseconds, truncated like the 0x2A37 parser. */
+    fun rrRawToMs(raw: Int): Int = raw * 1000 / 1024
 
     fun parseHeartRate(b: ByteArray): Beat {
-        val f = Pb.parse(b) ?: return Beat(null, null, null)
+        val f = Pb.parse(b) ?: return Beat(null, null, null, null)
+        val raw = f.firstOrNull { it.tag == 3 }?.varint?.toInt()
         return Beat(
             f.firstOrNull { it.tag == 1 }?.varint?.toInt(),
-            f.firstOrNull { it.tag == 3 }?.varint?.toInt(),
+            raw?.let(::rrRawToMs),
+            raw,
             f.firstOrNull { it.tag == 2 }?.varint,
         )
     }

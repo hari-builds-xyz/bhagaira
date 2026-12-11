@@ -314,7 +314,7 @@ class StrapLink(private val context: Context, private val log: RunLog, private v
             }
             is Hrm600Session.Out.HeartRate -> {
                 val beat = Hrm600.parseHeartRate(o.raw)
-                log.row("gfdi_hr", "bpm,rr_ms,f2,hex", beat.bpm, beat.rrMs, beat.field2, Gfdi.hex(o.raw))
+                log.row("gfdi_hr", "bpm,rr_ms,rr_raw,f2,hex", beat.bpm, beat.rrMs, beat.rrRaw, beat.field2, Gfdi.hex(o.raw))
                 beat.rrMs?.let { rr ->
                     lastGfdiBeatNs = SystemClock.elapsedRealtimeNanos()
                     feedDfa(listOf(rr), beat.bpm, "gfdi")
